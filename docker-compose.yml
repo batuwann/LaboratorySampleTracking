@@ -1,0 +1,49 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: laboratory-postgres
+    environment:
+      POSTGRES_DB: LaboratorySampleTrackingDb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: LabPassword123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./LaboratorySampleTracking.Api
+      dockerfile: Dockerfile
+    container_name: laboratory-api
+    ports:
+      - "5113:8080"
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=LaboratorySampleTrackingDb;Username=postgres;Password=LabPassword123"
+      Jwt__Key: "LaboratorySampleTrackingDockerSecretKey2026VeryLong"
+      Jwt__Issuer: "LaboratorySampleTracking"
+      Jwt__Audience: "LaboratorySampleTrackingUsers"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./LaboratorySampleTracking-web
+      dockerfile: Dockerfile
+    container_name: laboratory-web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:

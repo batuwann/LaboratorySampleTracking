@@ -1,108 +1,78 @@
 # Laboratory Sample Analysis and Result Tracking System
 
-## Project Description
+A web application for managing laboratory sample analysis requests. Companies can submit food, water, and soil samples, while laboratory experts manage the analysis process and publish results.
 
-This project is a web application for companies that want to send food, water, and soil samples to a laboratory for analysis.
+## Technologies
 
-Companies can create analysis requests and follow their sample analysis process. Laboratory experts can update the analysis stages and share measurement results and notes.
+- **Backend:** .NET 10 Web API, Entity Framework Core, PostgreSQL
+- **Frontend:** React, Vite, Axios
+- **Authentication:** JWT, BCrypt
+- **Other:** SignalR, FluentValidation, Serilog, Scalar
+- **Deployment:** Docker, Docker Compose, Nginx
 
-## 1. Entity
+## Features
 
-The main entity is `AnalysisRequest`.
+- Company registration and login
+- Role-based access (Company and LabExpert)
+- Create and track sample analysis requests
+- Laboratory status and measurement updates
+- Request ownership and authorization checks
+- Paginated request listing
+- Real-time updates with SignalR
 
-It has the following fields:
+## Architecture
 
-- Id
-- CompanyName
-- SampleName
-- SampleType
-- SampleDescription
-- SamplingDate
-- Status
-- ResultSummary
-- CreatedAt
-- UserId
+```text
+Controller → Service → Generic Repository → Data
+```
 
-The child entity is `AnalysisUpdate`.
+The application uses a one-to-many relationship between `AnalysisRequest` and `AnalysisUpdate`.
 
-It has the following fields:
+## How to Run
 
-- Id
-- AnalysisRequestId
-- StageName
-- MeasurementParameter
-- MeasurementValue
-- MeasurementUnit
-- Note
-- CreatedAt
-- ExpertId
+**Requirements:** Docker Desktop and Git.
 
-One analysis request can have many analysis updates.
+1. Clone the repository:
 
-## 2. Role
+```bash
+git clone https://github.com/batuwann/LaboratorySampleTracking.git
+cd LaboratorySampleTracking
+```
 
-The system has two roles:
-
-**Company**
-- Can create analysis requests.
-- Can view its own requests.
-- Cannot view other companies' requests.
-- Cannot add measurement results or change request status.
-
-**LabExpert**
-- Can view all analysis requests.
-- Can accept or reject requests.
-- Can update request statuses.
-- Can add analysis updates and measurement results.
-
-Each company account can manage its own requests.
-
-## 3. State
-
-An analysis request can have these statuses:
-
-- Pending
-- Accepted
-- InProgress
-- Completed
-- Rejected
-
-The normal status flow is:
-
-Pending → Accepted → InProgress → Completed
-
-A request can also move from Pending to Rejected.
-
-A completed or rejected request cannot return to an earlier status.
-
-## 4. Validation and Business Rules
-
-The system has these validation rules:
-
-- CompanyName cannot be empty and must be between 3 and 100 characters.
-- SampleName cannot be empty and must be between 3 and 100 characters.
-- SampleType must be Food, Water, or Soil.
-- SamplingDate cannot be in the future.
-- Note cannot be empty and cannot be longer than 500 characters.
-
-Business rule:
-
-Only requests with the InProgress status can receive new analysis updates. If a request has another status, the system returns a BadRequest response.
-
-## 5. Event
-
-The system uses SignalR for real-time updates.
-
-When a lab expert adds a new analysis update or changes a request status, the company can see the update without refreshing the page.
-
-Each analysis request has its own SignalR group. The group name is based on the request ID.
-
-Only the company that owns the request and authorized lab experts can join its group.
-
-## How to Run the Project
-
-After the project files are created, run the application with:
+2. Build and start all services:
 
 ```bash
 docker compose up --build
 ```
+
+3. Open the application:
+
+- Frontend: http://localhost:8080
+- API: http://localhost:5113
+- API Documentation (Scalar): http://localhost:5113/scalar
+
+To stop the application, press `Ctrl + C`.
+
+To stop and remove containers:
+
+```bash
+docker compose down
+```
+
+## Demo Accounts
+
+| Role | Email | Password |
+|---|---|---|
+| LabExpert | expert@lab.com | Expert123! |
+| Company | company@test.com | Company123! |
+
+## How to Use
+
+- **Company:** Register or log in, create a sample request, and follow its analysis progress.
+- **LabExpert:** Log in, manage requests, update statuses, and add measurement results.
+
+Companies can only access their own requests. Analysis updates are available in real time through SignalR.
+
+---
+
+**GitHub:** https://github.com/batuwann/LaboratorySampleTracking

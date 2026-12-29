@@ -1,0 +1,223 @@
+
+#root {
+  width: 100%;
+}
+
+.app-shell {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px 20px;
+}
+
+.auth-card,
+.panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+
+.auth-card {
+  max-width: 420px;
+  margin: 8vh auto;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  font-size: 1.7rem;
+}
+
+h2 {
+  font-size: 1.35rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin-bottom: 8px;
+}
+
+.muted {
+  color: #64748b;
+}
+
+.form-stack,
+.request-form {
+  display: grid;
+  gap: 14px;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  color: #334155;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 10px 12px;
+  font: inherit;
+  background: #fff;
+  color: #0f172a;
+}
+
+textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+button {
+  border: 0;
+  border-radius: 7px;
+  padding: 10px 15px;
+  background: #1d4ed8;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.full-width {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.topbar,
+.section-heading,
+.request-card,
+.pagination,
+.status-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.topbar {
+  margin-bottom: 24px;
+}
+
+.topbar h1 {
+  margin-bottom: 5px;
+}
+
+.actions,
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.request-form {
+  margin: 20px 0;
+  padding: 18px;
+  background: #f8fafc;
+  border-radius: 9px;
+}
+
+.request-list,
+.update-list {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.request-card,
+.update-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 16px;
+}
+
+.request-card h3 {
+  margin-bottom: 5px;
+}
+
+.request-card p {
+  margin-bottom: 8px;
+  color: #64748b;
+}
+
+.status {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 0.85rem;
+}
+
+.pagination {
+  justify-content: center;
+  margin-top: 20px;
+}
+
+.details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+  margin: 18px 0;
+}
+
+.details-grid p {
+  margin: 0;
+}
+
+.details-grid .wide {
+  grid-column: 1 / -1;
+}
+
+.status-actions {
+  justify-content: flex-start;
+  margin: 20px 0;
+}
+
+.update-card p {
+  margin: 8px 0;
+}
+
+.update-card small {
+  color: #64748b;
+}
+
+@media (max-width: 650px) {
+  .app-shell {
+    padding: 16px 10px;
+  }
+
+  .section-heading,
+  .request-card,
+  .topbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .details-grid .wide {
+    grid-column: auto;
+  }
+}
