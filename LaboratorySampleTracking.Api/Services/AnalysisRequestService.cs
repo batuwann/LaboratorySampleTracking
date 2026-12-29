@@ -1,3 +1,4 @@
+
 using LaboratorySampleTracking.Api.Models;
 using LaboratorySampleTracking.Api.Repositories;
 using LaboratorySampleTracking.Api.DTOs;
@@ -9,7 +10,6 @@ namespace LaboratorySampleTracking.Api.Services;
 public class AnalysisRequestService : IAnalysisRequestService
 {
     private readonly IGenericRepository<AnalysisRequest> _repository;
-
     private readonly IHubContext<AnalysisHub> _hubContext;
 
     public AnalysisRequestService(
@@ -20,18 +20,24 @@ public class AnalysisRequestService : IAnalysisRequestService
         _hubContext = hubContext;
     }
 
-    public async Task<PagedResult<AnalysisRequest>> GetAllAsync(int pageNumber, int pageSize, int? userId)
+    public async Task<PagedResult<AnalysisRequest>> GetAllAsync(
+        int pageNumber,
+        int pageSize,
+        int? userId)
     {
         var requests = await _repository.GetAllAsync();
 
         if (userId.HasValue)
         {
-            requests = requests.Where(request => request.UserId == userId.Value).ToList();
+            requests = requests
+                .Where(request => request.UserId == userId.Value)
+                .ToList();
         }
 
         var totalCount = requests.Count;
 
         var items = requests
+            .OrderByDescending(request => request.CreatedAt)
             .Skip((pageNumber - 1) * pageSize)
             .Take(pageSize)
             .ToList();
@@ -59,6 +65,8 @@ public class AnalysisRequestService : IAnalysisRequestService
         await _repository.AddAsync(request);
         await _repository.SaveChangesAsync();
 
+        await _hubContext.Clients.All.SendAsync("RequestsChanged");
+
         return request;
     }
 
@@ -66,34 +74,40 @@ public class AnalysisRequestService : IAnalysisRequestService
     {
         _repository.Update(request);
         await _repository.SaveChangesAsync();
+
+        await _hubContext.Clients.All.SendAsync("RequestsChanged");
     }
 
     public async Task ChangeStatusAsync(int id, string newStatus)
-{
-    var request = await _repository.GetByIdAsync(id);
-
-    if (request is null)
     {
-        throw new KeyNotFoundException("Analysis request not found.");
-    }
+        var request = await _repository.GetByIdAsync(id);
+
+        if (request is null)
+        {
+            throw new KeyNotFoundException("Analysis request not found.");
+        }
 
         bool isValidTransition =
-            (request.Status == "Pending" && (newStatus == "Accepted" || newStatus == "Rejected")) ||
+            (request.Status == "Pending" &&
+                (newStatus == "Accepted" || newStatus == "Rejected")) ||
             (request.Status == "Accepted" && newStatus == "InProgress") ||
             (request.Status == "InProgress" && newStatus == "Completed");
 
         if (!isValidTransition)
         {
-            throw new InvalidOperationException("This status transition is not allowed.");
+            throw new InvalidOperationException(
+                "This status transition is not allowed.");
         }
 
         request.Status = newStatus;
 
         await _repository.SaveChangesAsync();
-        
+
         await _hubContext.Clients
             .Group($"request-{id}")
             .SendAsync("StatusChanged", newStatus);
+
+        await _hubContext.Clients.All.SendAsync("RequestsChanged");
     }
 
     public async Task DeleteAsync(int id)
@@ -107,7 +121,10 @@ public class AnalysisRequestService : IAnalysisRequestService
 
         _repository.Delete(request);
         await _repository.SaveChangesAsync();
+
+        await _hubContext.Clients.All.SendAsync("RequestsChanged");
     }
+
     public async Task<AnalysisRequest?> GetByIdWithUpdatesAsync(int id)
     {
         return await _repository.GetByIdWithUpdatesAsync(id);

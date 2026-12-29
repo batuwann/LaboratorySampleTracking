@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LaboratorySampleTracking.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+116d86ee1b284435e4a62b1da1510002c4f07a58")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+60310f7de6f73a5b7a7a9283b1d679fa190749d6")]
 [assembly: System.Reflection.AssemblyProductAttribute("LaboratorySampleTracking.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LaboratorySampleTracking.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

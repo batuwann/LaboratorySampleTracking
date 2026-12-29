@@ -1,8 +1,9 @@
+
 using LaboratorySampleTracking.Api.DTOs;
 using LaboratorySampleTracking.Api.Models;
 using LaboratorySampleTracking.Api.Repositories;
-using Microsoft.AspNetCore.SignalR;
 using LaboratorySampleTracking.Api.Hubs;
+using Microsoft.AspNetCore.SignalR;
 
 namespace LaboratorySampleTracking.Api.Services;
 
@@ -69,6 +70,9 @@ public class AnalysisUpdateService : IAnalysisUpdateService
         await _hubContext.Clients
             .Group($"request-{requestId}")
             .SendAsync("AnalysisUpdated", result);
+
+        await _hubContext.Clients.All
+            .SendAsync("RequestsChanged");
 
         return result;
     }

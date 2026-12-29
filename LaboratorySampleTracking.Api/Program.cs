@@ -1,25 +1,31 @@
+
+using System.Text;
+using FluentValidation;
 using LaboratorySampleTracking.Api.Data;
-using Microsoft.EntityFrameworkCore;
-using Scalar.AspNetCore;
+using LaboratorySampleTracking.Api.Hubs;
+using LaboratorySampleTracking.Api.Middleware;
+using LaboratorySampleTracking.Api.Models;
 using LaboratorySampleTracking.Api.Repositories;
 using LaboratorySampleTracking.Api.Services;
-using FluentValidation;
 using LaboratorySampleTracking.Api.Validators;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using System.Text;
-using LaboratorySampleTracking.Api.Middleware;
+using Scalar.AspNetCore;
 using Serilog;
-using LaboratorySampleTracking.Api.Hubs;
-using LaboratorySampleTracking.Api;
 
 var builder = WebApplication.CreateBuilder(args);
+
 builder.Host.UseSerilog((context, configuration) =>
     configuration.WriteTo.Console());
 
 builder.Services.AddOpenApi();
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
+
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("JWT Key is missing.");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -32,9 +38,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+                Encoding.UTF8.GetBytes(jwtKey))
         };
-        
+
         options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
@@ -42,26 +48,32 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 var accessToken = context.Request.Query["access_token"];
                 var path = context.HttpContext.Request.Path;
 
-            if (!string.IsNullOrEmpty(accessToken) &&
-                path.StartsWithSegments("/hubs/analysis"))
-            {
-            context.Token = accessToken;
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    path.StartsWithSegments("/hubs/analysis"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
             }
-
-        return Task.CompletedTask;
-    }
-};
-
+        };
     });
+
 builder.Services.AddAuthorization();
+
 builder.Services.AddValidatorsFromAssemblyContaining<CreateAnalysisRequestValidator>();
-builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(EfGenericRepository<>));
+
+builder.Services.AddScoped(
+    typeof(IGenericRepository<>),
+    typeof(EfGenericRepository<>));
+
 builder.Services.AddScoped<IAnalysisRequestService, AnalysisRequestService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAnalysisUpdateService, AnalysisUpdateService>();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 
 var app = builder.Build();
 
@@ -69,17 +81,38 @@ using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-    if (!context.Users.Any(user => user.Role == "LabExpert"))
-    {
-        var expert = new LaboratorySampleTracking.Api.Models.AppUser
-        {
-            FullName = "Laboratory Expert",
-            Email = "expert@lab.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Expert123!"),
-            Role = "LabExpert"
-        };
+    context.Database.Migrate();
 
-        context.Users.Add(expert);
+    if (app.Environment.IsDevelopment())
+    {
+        var expert = context.Users.FirstOrDefault(
+            user => user.Email == "expert@lab.com");
+
+        if (expert == null)
+        {
+            expert = new AppUser();
+            context.Users.Add(expert);
+        }
+
+        expert.FullName = "Laboratory Expert";
+        expert.Email = "expert@lab.com";
+        expert.PasswordHash = BCrypt.Net.BCrypt.HashPassword("Expert123!");
+        expert.Role = "LabExpert";
+
+        var company = context.Users.FirstOrDefault(
+            user => user.Email == "company@test.com");
+
+        if (company == null)
+        {
+            company = new AppUser();
+            context.Users.Add(company);
+        }
+
+        company.FullName = "Test Company";
+        company.Email = "company@test.com";
+        company.PasswordHash = BCrypt.Net.BCrypt.HashPassword("Company123!");
+        company.Role = "Company";
+
         context.SaveChanges();
     }
 }
@@ -93,9 +126,10 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
+app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseHttpsRedirection();
+
 app.MapControllers();
 app.MapHub<AnalysisHub>("/hubs/analysis");
 

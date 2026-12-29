@@ -1,5 +1,10 @@
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  HubConnectionBuilder,
+  LogLevel
+} from "@microsoft/signalr";
+
 import api from "./api";
 import Login from "./Login";
 import RequestList from "./RequestList";
@@ -16,13 +21,37 @@ const emptyForm = {
 
 function readUserFromToken(token) {
   try {
-    const payload = JSON.parse(
-      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))
+    const parts = token.split(".");
+
+    if (parts.length !== 3) return null;
+
+    let base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    base64 += "=".repeat((4 - (base64.length % 4)) % 4);
+
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(
+      binary,
+      (char) => char.charCodeAt(0)
     );
 
+    const payload = JSON.parse(
+      new TextDecoder().decode(bytes)
+    );
+
+    if (payload.exp && payload.exp * 1000 <= Date.now()) {
+      return null;
+    }
+
     return {
-      id: payload.nameid || payload.sub,
-      fullName: payload.unique_name || payload.name || "",
+      id:
+        payload.nameid ||
+        payload.sub ||
+        payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"],
+      fullName:
+        payload.unique_name ||
+        payload.name ||
+        payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/name"] ||
+        "",
       email: payload.email || "",
       role:
         payload.role ||
@@ -40,7 +69,21 @@ function App() {
   const [isRegister, setIsRegister] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    const token = localStorage.getItem("token");
+
+    if (!token) return null;
+
+    const restoredUser = readUserFromToken(token);
+
+    if (!restoredUser?.role) {
+      localStorage.removeItem("token");
+      return null;
+    }
+
+    return restoredUser;
+  });
+
   const [requests, setRequests] = useState([]);
   const [pageNumber, setPageNumber] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -49,7 +92,9 @@ function App() {
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState(emptyForm);
 
-  async function loadRequests(page = 1) {
+  const pageNumberRef = useRef(pageNumber);
+
+  const loadRequests = useCallback(async (page = 1) => {
     try {
       const response = await api.get("/AnalysisRequests", {
         params: {
@@ -64,13 +109,76 @@ function App() {
       setRequests(items);
       setPageNumber(data.pageNumber || page);
       setTotalPages(
-        data.totalPages ||
-        Math.max(1, Math.ceil((data.totalCount || items.length) / 5))
+        data.totalPages ??
+        Math.max(
+          1,
+          Math.ceil((data.totalCount || items.length) / 5)
+        )
       );
     } catch (error) {
-      alert(error.response?.data?.message || "Could not load requests.");
+      if (error.response?.status === 401) {
+        localStorage.removeItem("token");
+        setUser(null);
+        setRequests([]);
+        setSelectedRequest(null);
+      } else {
+        alert(
+          error.response?.data?.message ||
+          "Could not load requests."
+        );
+      }
     }
-  }
+  }, []);
+
+  pageNumberRef.current = pageNumber;
+
+  useEffect(() => {
+    if (user) {
+      loadRequests(1);
+    }
+  }, [user, loadRequests]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let isActive = true;
+
+    const connection = new HubConnectionBuilder()
+      .withUrl("/hubs/analysis", {
+        accessTokenFactory: () =>
+          localStorage.getItem("token") || ""
+      })
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build();
+
+    connection.on("RequestsChanged", () => {
+      if (isActive) {
+        loadRequests(pageNumberRef.current);
+      }
+    });
+
+    connection.onreconnected(() => {
+      if (isActive) {
+        loadRequests(pageNumberRef.current);
+      }
+    });
+
+    async function startConnection() {
+      try {
+        await connection.start();
+      } catch (error) {
+        console.error("SignalR connection error:", error);
+      }
+    }
+
+    startConnection();
+
+    return () => {
+      isActive = false;
+      connection.stop();
+    };
+  }, [user, loadRequests]);
 
   async function login() {
     setBusy(true);
@@ -81,7 +189,9 @@ function App() {
         password
       });
 
-      const token = response.data.token || response.data.accessToken;
+      const token =
+        response.data.token ||
+        response.data.accessToken;
 
       if (!token) {
         throw new Error("Login response did not contain a token.");
@@ -89,17 +199,23 @@ function App() {
 
       localStorage.setItem("token", token);
 
-      const loggedInUser = response.data.user || readUserFromToken(token);
+      const tokenUser = readUserFromToken(token);
+      const loggedInUser = response.data.user || tokenUser;
 
       if (!loggedInUser?.role) {
         throw new Error("Could not read user role.");
       }
 
       setUser(loggedInUser);
-      await loadRequests(1);
     } catch (error) {
       localStorage.removeItem("token");
-      alert(error.response?.data?.message || error.message || "Login failed.");
+      setUser(null);
+
+      alert(
+        error.response?.data?.message ||
+        error.message ||
+        "Login failed."
+      );
     } finally {
       setBusy(false);
     }
@@ -116,10 +232,14 @@ function App() {
       });
 
       alert("Registration successful. You can now log in.");
+
       setIsRegister(false);
       setPassword("");
     } catch (error) {
-      alert(error.response?.data?.message || "Registration failed.");
+      alert(
+        error.response?.data?.message ||
+        "Registration failed."
+      );
     } finally {
       setBusy(false);
     }
@@ -138,7 +258,10 @@ function App() {
       setShowForm(false);
       await loadRequests(1);
     } catch (error) {
-      alert(error.response?.data?.message || "Could not create request.");
+      alert(
+        error.response?.data?.message ||
+        "Could not create request."
+      );
     }
   }
 
@@ -147,7 +270,10 @@ function App() {
       const response = await api.get(`/AnalysisRequests/${id}`);
       setSelectedRequest(response.data);
     } catch (error) {
-      alert(error.response?.data?.message || "Could not load details.");
+      alert(
+        error.response?.data?.message ||
+        "Could not load details."
+      );
     }
   }
 
@@ -172,7 +298,10 @@ function App() {
       await refreshDetails();
       await loadRequests(pageNumber);
     } catch (error) {
-      alert(error.response?.data?.message || "Could not change status.");
+      alert(
+        error.response?.data?.message ||
+        "Could not change status."
+      );
     }
   }
 
@@ -182,6 +311,7 @@ function App() {
     setRequests([]);
     setSelectedRequest(null);
     setPassword("");
+    setFormData(emptyForm);
   }
 
   if (!user) {

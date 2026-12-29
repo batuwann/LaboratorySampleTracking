@@ -1,5 +1,5 @@
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import {
   HubConnectionBuilder,
   LogLevel
@@ -13,8 +13,16 @@ function RequestDetails({
   refresh,
   changeStatus
 }) {
+  const refreshRef = useRef(refresh);
+
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
+
   useEffect(() => {
     if (!request?.id) return;
+
+    let isActive = true;
 
     const connection = new HubConnectionBuilder()
       .withUrl("/hubs/analysis", {
@@ -25,18 +33,45 @@ function RequestDetails({
       .configureLogging(LogLevel.Warning)
       .build();
 
-    connection.on("AnalysisUpdated", () => refresh());
-    connection.on("StatusChanged", () => refresh());
+    async function joinRequestGroup() {
+      await connection.invoke("JoinRequestGroup", request.id);
+    }
 
-    connection.start()
-      .then(() =>
-        connection.invoke("JoinRequestGroup", request.id)
-      )
-      .catch((error) =>
-        console.error("SignalR connection error:", error)
-      );
+    connection.on("AnalysisUpdated", async () => {
+      await refreshRef.current();
+    });
+
+    connection.on("StatusChanged", async () => {
+      await refreshRef.current();
+    });
+
+    connection.onreconnected(async () => {
+      if (!isActive) return;
+
+      try {
+        await joinRequestGroup();
+        await refreshRef.current();
+      } catch (error) {
+        console.error("Could not rejoin request group:", error);
+      }
+    });
+
+    async function startConnection() {
+      try {
+        await connection.start();
+
+        if (isActive) {
+          await joinRequestGroup();
+        }
+      } catch (error) {
+        console.error("SignalR connection error:", error);
+      }
+    }
+
+    startConnection();
 
     return () => {
+      isActive = false;
       connection.stop();
     };
   }, [request.id]);
@@ -59,7 +94,7 @@ function RequestDetails({
       );
 
       form.reset();
-      await refresh();
+      await refreshRef.current();
     } catch (error) {
       alert(
         error.response?.data?.message ||
