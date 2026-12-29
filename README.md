@@ -1,78 +1,77 @@
 # Laboratory Sample Analysis and Result Tracking System
 
-A web application for managing laboratory sample analysis requests. Companies can submit food, water, and soil samples, while laboratory experts manage the analysis process and publish results.
+A web application for managing laboratory sample requests, tracking analysis progress, and viewing results in real time.
 
 ## Technologies
 
-- **Backend:** .NET 10 Web API, Entity Framework Core, PostgreSQL
-- **Frontend:** React, Vite, Axios
-- **Authentication:** JWT, BCrypt
-- **Other:** SignalR, FluentValidation, Serilog, Scalar
-- **Deployment:** Docker, Docker Compose, Nginx
+- Backend: .NET 10, PostgreSQL, Entity Framework Core
+- Frontend: React, Vite, Axios
+- Authentication: JWT, BCrypt
+- Real-time: SignalR
+- Deployment: Docker, Nginx
 
 ## Features
 
 - Company registration and login
-- Role-based access (Company and LabExpert)
+- Laboratory expert login
 - Create and track sample analysis requests
-- Laboratory status and measurement updates
-- Request ownership and authorization checks
-- Paginated request listing
-- Real-time updates with SignalR
-
-## Architecture
-
-```text
-Controller → Service → Generic Repository → Data
-```
-
-The application uses a one-to-many relationship between `AnalysisRequest` and `AnalysisUpdate`.
+- Manage analysis statuses
+- Add laboratory measurements and results
+- Role-based access and request ownership
+- Pagination and automatic database migrations
+- Real-time updates without refreshing the page
 
 ## How to Run
 
-**Requirements:** Docker Desktop and Git.
+**Requirements:** Git and Docker Desktop.
 
-1. Clone the repository:
+Clone the repository:
 
 ```bash
 git clone https://github.com/batuwann/LaboratorySampleTracking.git
 cd LaboratorySampleTracking
 ```
 
-2. Build and start all services:
+Build and start the application:
 
 ```bash
 docker compose up --build
 ```
 
-3. Open the application:
+Open the application:
 
 - Frontend: http://localhost:8080
 - API: http://localhost:5113
-- API Documentation (Scalar): http://localhost:5113/scalar
+- Scalar: http://localhost:5113/scalar
 
-To stop the application, press `Ctrl + C`.
+## How to Use
 
-To stop and remove containers:
-
-```bash
-docker compose down
-```
+1. Log in as a Company or register a new company account.
+2. Company users create a sample analysis request.
+3. Log in as a Laboratory Expert to view incoming requests.
+4. Accept a request and start the analysis.
+5. Add measurement results while the analysis is in progress.
+6. Complete the analysis. Company users can view updated statuses and results without refreshing the page.
 
 ## Demo Accounts
 
 | Role | Email | Password |
 |---|---|---|
-| LabExpert | expert@lab.com | Expert123! |
+| Laboratory Expert | expert@lab.com | Expert123! |
 | Company | company@test.com | Company123! |
 
-## How to Use
+## Architecture
 
-- **Company:** Register or log in, create a sample request, and follow its analysis progress.
-- **LabExpert:** Log in, manage requests, update statuses, and add measurement results.
+The backend uses a layered architecture:
 
-Companies can only access their own requests. Analysis updates are available in real time through SignalR.
+**Controller → Service → Generic Repository → Data**
 
----
+The database contains one-to-many relationships between Users and Analysis Requests, and between Analysis Requests and Analysis Updates.
 
-**GitHub:** https://github.com/batuwann/LaboratorySampleTracking
+## Project Structure
+
+- `LaboratorySampleTracking.Api` – Backend
+- `LaboratorySampleTracking-web` – Frontend
+- `docker-compose.yml` – Application services
+
+GitHub: https://github.com/batuwann/LaboratorySampleTracking
